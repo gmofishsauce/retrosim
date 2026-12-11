@@ -19,6 +19,11 @@ Touches: FR-0xx, FR-0yy; design §6.x, §8
 
 ---
 
+## 2026-12-11 — Palette categories (FR-006c–FR-006e, FR-104a)
+What: component YAML gains an optional `category` key (normalized; absent ⇒ "other", not an error), and the upper palette region is divided into collapsible category sections — a bar per category with a left-edge triangle, alphabetical with "other" last, the whole bar toggles its section with the triangle as the state hint, all closed at startup, open state session-only; live-created parts open their section. Every library and example YAML is to declare a category; NEW MEM writes "memories", NEW GAL "programmable logic", Edit GAL preserves the value. Specs only so far; code pending discussion.
+Why: requested by the user, to group the growing palette by function.
+Touches: FR-006, FR-006a (scoped to sections), FR-006c, FR-006d, FR-006e, FR-104a (new), glossary; design §2.1, §6.3, §6.11, §6.14, §7.1, §7.6, §8, §9, §10, §11.1, §11.2
+
 ## 2026-09-24 — Fast engine: event-driven evaluation (FR-110a)
 What: each unit step of the generated C simulator re-evaluates only the drivers whose input nets changed in the previous step, or whose register or latch state changed in this step's latch phase, and resolves only the nets whose driver slots changed. Results are bit-identical in both batch modes. `gen_drive` becomes `gen_eval(unit, curr)`, and the generator emits `gen_unit_count`, a net-to-unit fanout table, and per-instance state-dependency lists that `gen_latch` marks through `rt_mark_units`. The net array is no longer double-buffered. This is a `gen_` interface change: regenerate older programs.
 Why: requested by the user after profiling `examples/cpu`. With fixed driver slots (entry below), about 74% of run time was spent recomputing all ~700 drivers every step, although only about 10 of 399 nets change in a typical step.

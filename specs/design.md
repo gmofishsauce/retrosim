@@ -78,7 +78,32 @@ reworked.
   tiles, lower region = built-in objects (FR-067) with icon+tooltip tiles; each
   region scrolls independently. Each half wraps a fixed (non-scrolling) heading
   bar ("TTL Components" / "Built-In Components", tile-label font) above its
-  scrolling tile grid.
+  scrolling tile grid. The upper region's tiles are grouped into category
+  sections (FR-006c).
+- **FR-006c** — Upper region divided into **category sections**, one per distinct
+  category (FR-104a) among the loaded types (shared + project-local merged): a
+  full-width **category bar** naming the category, then its tiles in the FR-006
+  grid/order. Sections alphabetical, **"other"** last; empty categories have no
+  section; bars scroll with the tiles under the fixed heading. NEW GAL / NEW MEM
+  belong to no category and follow the last section, always visible. Built-in
+  region not categorized. (Added 2026-12-11.)
+- **FR-006d** — Each bar has a left-edge **triangle** disclosure hint (▸ closed /
+  ▾ open); clicking **anywhere on the bar** toggles the section and flips the
+  triangle. Closed ⇒ bar only, next bar directly
+  beneath; open ⇒ tiles below the bar, everything below pushed down. Not an edit:
+  not undoable, allowed during simulation. All closed at startup; open state is
+  session-only, survives palette rebuilds (project switch, Refresh Types), keyed
+  by category name. Closing the section holding the armed tile does not disarm
+  it. (Added 2026-12-11.)
+- **FR-006e** — A part added live (FR-007a: new GAL, new memory device) lands in
+  its category's section — created in sorted position if new — and that section
+  is opened. An edited GAL part keeps its place. (Added 2026-12-11.)
+- **FR-104a** — Optional YAML `category` string selecting the palette section;
+  normalized (trim, collapse whitespace, lowercase). Absent/empty ⇒ **"other"**,
+  not an error; non-scalar ⇒ malformed (74-series rejected, GAL definition error).
+  Presentation-only. Every shared-library and bundled-example file declares one;
+  NEW MEM writes `"memories"`, NEW GAL writes `"programmable logic"`, Edit GAL
+  preserves the existing value. (Added 2026-12-11.)
 - **FR-007** — Library loaded once at startup; no live reload of YAML files.
 
 **Component Placement**
@@ -957,7 +982,7 @@ JavaScript uses `camelCase`, ES modules, one responsibility per file.
 
 ### 6.3 Go: YAML parser (`srv/server/yamlparse.go`)
 - **Purpose:** convert one YAML file's bytes (YAML — §7.6) into a `ComponentType`.
-- **Satisfies:** FR-061, FR-062, FR-062a, FR-062b, FR-062c, FR-062d, FR-062e, FR-062f, FR-063, FR-064, FR-066, FR-066a, FR-066i, FR-066j, FR-104.
+- **Satisfies:** FR-061, FR-062, FR-062a, FR-062b, FR-062c, FR-062d, FR-062e, FR-062f, FR-063, FR-064, FR-066, FR-066a, FR-066i, FR-066j, FR-104, FR-104a.
 - **Interface (the deferral boundary — now bound to the YAML format in §7.6):**
   - `ParseComponent(path string) (ComponentType, error)`
   - The returned `ComponentType` MUST be fully populated for the fields in §7.1.
@@ -1058,6 +1083,19 @@ JavaScript uses `camelCase`, ES modules, one responsibility per file.
   into the `ComponentType` (§7.1). They are presentation-only: the parser never
   lets them influence outline, pins, or any validated structure, and applies no
   validation of its own. Absent documentation is normal (FR-066).
+- **Category (FR-104a, added 2026-12-11):** the optional `category` key is decoded
+  as a scalar and **normalized here, on the server, once** — `strings.TrimSpace`,
+  internal whitespace runs collapsed to one space (`strings.Fields` + join), then
+  `strings.ToLower` — and an absent, `null`, or empty-after-normalization value
+  becomes `"other"`. The `ComponentType.Category` field is therefore **always
+  populated** on every type the server returns, so the client never has to apply
+  the default or the normalization itself (one rule, one place). A non-string
+  scalar (e.g. `category: 7400`) is taken as its text form. A sequence or mapping
+  is a validation failure through the parser's existing path: rejected for a
+  non-GAL file, collected into `loadErrors` with `category` left `"other"` for a
+  GAL file (FR-066j). Like the documentation keys it never influences any other
+  field or validation. Because `category` is now a known key, it is no longer
+  captured into a GAL type's `extra` (§7.1).
 - **Error handling:** return an `error` with file + human-readable reason (and
   YAML line where `yaml.v3` supplies one) on any decode or validation failure; the
   loader logs and skips (§6.2). Never panic.
@@ -2556,6 +2594,55 @@ JavaScript uses `camelCase`, ES modules, one responsibility per file.
   armed tile shows a pressed-in (inset) look (FR-009a) by subscribing to the store
   and matching `state.placeType` while `tool === "place"`. Disabled/overlaid until
   the library load resolves (FR-003).
+  **Category sections (FR-006c/FR-006d/FR-006e, added 2026-12-11).** The upper
+  region `#palette-parts` is no longer itself the 3-column grid; it is a plain
+  block-flow container holding, in order, one `.palette-category` element per
+  category and then a `.palette-actions` grid holding the NEW GAL / NEW MEM action
+  tiles. A `.palette-category` is a `.palette-catbar` (a full-width
+  `<button class="palette-catbar">` containing a `.palette-disclosure` span showing
+  `▸`/`▾`, then a span with the category name, styled like `.palette-heading` but with a distinct background
+  and a hairline rule so it reads as a divider) followed by a `.palette-grid` —
+  the existing 3-column tile grid — that carries `hidden` while the section is
+  closed. Because sections are ordinary block flow inside the region's scrolling
+  box, opening one pushes everything below it down and closing pulls it back up
+  with no layout code (FR-006d); the bars scroll with the tiles beneath the fixed
+  `.palette-heading`, and the region's overflow scrolling is unchanged (FR-006a).
+  The **whole bar is the click target** (FR-006d): one `click` listener on the
+  bar button toggles the section and rewrites the triangle span's text (`▸` ↔
+  `▾`); the triangle is a hint, not a separate control. Making the bar itself a
+  `<button>` gives it keyboard focus and Enter/Space activation for free; its
+  `aria-expanded` mirrors the state, and `cursor: pointer` spans its width.
+  - *Ordering* is pure and unit-tested: a small DOM-free helper,
+    `paletteSections(types) → [{ category, types }]`, groups by `type.category`
+    (falling back to `"other"` only defensively — the server always fills it,
+    §6.3), sorts the sections by `categoryOrder` (`localeCompare` on the name,
+    `"other"` forced last), and sorts each section's types by the existing
+    `partOrder` (FR-006, unchanged). It lives beside `partOrder`, moved out of
+    `app.js` into a new `web/js/chrome/palettesort.js` so `node --test` can reach
+    both without a DOM.
+  - *Open state* is a module-level `Set` of open category names in `app.js`,
+    **outside** `renderPalette`, so it outlives a `setParts` rebuild (project
+    switch, Refresh Types) for the browser session, and is never written to the
+    design, the project, or `localStorage` (FR-006d). It starts empty — every
+    section closed at startup. Toggling touches only the DOM and this set: no
+    store dispatch, so no undo entry and no simulation-lock check (FR-006d).
+  - *Live edits.* `renderPalette`'s `addPart`/`replacePart`/`setParts` keep their
+    names and contracts but address tiles **per section** instead of by index into
+    one flat list (the old index math assumed one grid ending in the action
+    tiles). `addPart(type, { reveal })` finds or creates the type's section — a
+    new section is inserted before the first existing section that sorts after it,
+    else before `.palette-actions` — inserts the tile in `partOrder` within it,
+    and, when `reveal` is set, adds the category to the open set and un-hides the
+    grid. The live-create path (FR-007a, New GAL / New MEM) passes `reveal: true`
+    (FR-006e); `setParts` passes nothing, so a project switch reopens only the
+    sections the user had open. `replacePart` updates the tile in place as before;
+    if the category differs (possible only via a hand edit picked up by a
+    rescan, never via the dialog — FR-104a) it removes the tile and re-adds it.
+    A section left with no tiles by `setParts` is removed (FR-006c: no empty
+    sections).
+  - *Armed tile.* The armed-state subscription still iterates the shared `tiles`
+    map; a tile in a hidden grid keeps its `armed` class, so it shows armed when
+    its section is reopened, and placement is unaffected (FR-006d).
   The palette is split 50/50 (FR-006a) into an upper region (#palette-parts) for
   the 74-series tiles and a lower region (#palette-builtins) for built-in objects;
   each scrolls independently beneath a fixed `.palette-heading` bar (its half is a
@@ -3665,6 +3752,8 @@ no sequential part could ever leave U.)
 **The dialog's tabbed structure (FR-066h, 2026-09-04).** `newGalPartDialog` renders four tab bodies — **Part** (part number, description, the two pin-field lists with the pin-1 clock checkbox, the pin-groups row), **Logic** (the term grid, the kept-equations list and the GALasm preview), **Notes** (one textarea over `part.notes`), **Errors** (a read-only scrolling `<textarea>` of the current `galDefinitionErrors` lines, then the load notes under their own heading — FR-066k, added 2026-09-13) — with the title, the status line (which carries the red one-line definition-error summary, FR-066k), the inline submit-error line, and the Cancel/Create-or-Save buttons **outside** the strip and visible from every tab. Mechanically this is a `hidden` toggle over three `<div>`s plus a `selectTab(key)`; no field moved between owners, `gather()`, `validate()`, `tablePins()`, `renderEq()`, `behaviorText()`, and `galPartYaml` are untouched, and the grid still rebuilds on a label or direction edit made on a *different* tab, because those listeners were never coupled to visibility. Two rules are worth stating because they are the ones a tabbed dialog gets wrong: the check judges the **whole part**, never the visible tab — an equation error found while the user is on Notes still puts the red summary in the status line (FR-066k), though since 2026-09-13 it no longer disables Save — and a **refused submit selects the tab carrying the problem** before reporting it (`onOk` picks Part for a missing part number on Create, the one local refusal left, FR-066j), so no message ever names something off screen. A server-side submit error names no tab and moves no selection. The reason for the change is capacity, not taste: the dialog had eight stacked regions in a `92vh` box, three of them scrolling and competing for height, and FR-125a's notes area is what made a single column untenable.
 
 **The New GAL part flow (FR-066b/066c/007a).** `builtins.js` exposes a non-placeable upper-palette action **New GAL part** (a tile that opens a dialog rather than arming placement). The **New GAL part dialog** (`dialogs.js`) renders the device's fixed skeleton — for the GAL22V10, the 24-pin map (pin 1 clock/in, 2–11 + 13 in, 14–23 OLMC I/O, 12 GND, 24 VCC) — and collects only the per-part data: `partnumber`, optional `description`, a label per I/O pin, a per-OLMC direction (in / comb-out / reg-out — saved as `dir` plus a per-pin `olmc`, FR-066i), a pin-1 **clock** checkbox (saved as `clock:`, FR-066i), optional named pin groups (FR-066d, below), and the part's logic, clicked into the **equation term table** (FR-066g, below) from which the `behavior` block is generated — there is no equation text box. As the user types or clicks, the dialog assembles a candidate `typeData` (`type:"22V10"`, `gal:"GAL22V10"`, an immutable `id` generated from the `partnumber` (FR-066e), the chosen `pins`, the `behavior`) and runs `galDefinitionErrors` (below) on it **live** — which wraps `galasm.js` `compileBehavior`+`validateStrict` (§6.13), so the diagnostics are the ones Run would give (FR-079b) and there is still no second behavior validator — reporting them on the Errors tab without blocking OK (FR-066j/FR-066k). OK serializes the `typeData` to YAML client-side and `POST`s it to `/api/v1/components` **with the current project dir** (`store.state.project.dir`), so the server writes the `.yaml` under `<project>/components/` (FR-007a/FR-121i); on success it dispatches the live palette add (above) and returns to SELECT (one-shot, FR-010). A duplicate-`id`/existing-file 409 — collision against the project `components/` **or** the shared library (FR-121i) — is shown in the dialog; Cancel discards. Placement of the resulting tile is then ordinary FR-008/FR-009.
+
+**Category of an authored part (FR-104a, added 2026-12-11).** `galPartYaml` emits a `category:` line from `part.category`. The New GAL part flow seeds `part.category = "programmable logic"`; the Edit flow copies `category` from the type being edited, so a GAL whose YAML was hand-categorized keeps that category across a Save. The dialog offers no field for it. This carry is explicit because `category` is a **known** key now: it no longer rides through the `extra` round-trip (§6.3), and without the copy an Edit-then-Save would silently reset the part to `"other"`. `memDeviceYaml` emits `category: "memories"` unconditionally. The server's response to the create/update (FR-007a) is the parsed type, already normalized, which is what the palette files the tile under (FR-006e).
 
 **The Edit GAL part flow (FR-066f/FR-006b/FR-007a/FR-088).** The same `newGalPartDialog` serves as the editor, opened with the part to edit instead of a blank skeleton — one dialog, one set of fields, one validation gate, differing only in its title, its **Save** (vs. Create) button, and whether the submit posts `mode:"update"` or `mode:"create"` (§6.4). Entry is the palette tile's context menu (FR-006b, §6.11) **or** the canvas context menu on a placed instance of the part (FR-033b, §6.11), whose "Edit part definition…" item exists only for a `type.gal && type.projectLocal` type (§7.1) with no simulation running (FR-087) — resolved from the live library by `id` at click time, so a second edit in one session starts from the first edit's result rather than from a stale snapshot (§6.11). The instance route resolves through the same `findType(typeIdentity(inst.typeData))` the placement code uses: the instance supplies the **identity** and the library supplies the **data**, so an instance still carrying a pre-edit `typeData` copy (FR-057) opens the current definition, and an instance whose type is absent from the library (a design opened outside its project) offers no item. Both routes call one `onEditGalPart(type)` in `app.js`; `interaction.js` owns no part of the edit beyond deciding that the item applies. (Instance route added 2026-09-04: the tile was the only entry, and neighbouring tiles for similarly-named project parts are easy to confuse — the chip on the sheet is the unambiguous referent.) **Load-back** is a pure `galPartFromType(type) → {fields, loadNotes}` (`dialogs.js`, testable without DOM) that **never refuses** (FR-066j, 2026-09-13: it used to return `{refuse: reason}`, which `app.js` posted as an "Edit the YAML directly" tray message — both are gone, and the device test moved into the menu's eligibility, `type.gal === "GAL22V10"`, FR-006b). It maps a loaded `ComponentType` onto the dialog's model as best it can and lists, as load notes, whatever it supplied or kept: skeleton pins are matched by `number` — a file pin at the wrong side/`pos` takes its skeleton slot (noted), a skeleton slot with no file pin takes the skeleton's default label (noted), and a file pin with no number or a number the skeleton lacks goes to `keptPins`, re-emitted verbatim after the skeleton pins (noted); each OLMC's type comes from `Pin.olmc` when present and otherwise from whether the behavior registers it (the pre-FR-066i inference); the clock checkbox is `type.clock === <pin-1 label>` (a `clock:` naming anything else is already a load error, and loads unchecked); `pinGroups` resolve to skeleton DIP numbers, a member naming no pin being dropped from its group (noted); every `ComponentType` field the dialog does not model (`delays`, `internal`, `datasheet`, `physical`, pin `desc`, a non-skeleton `width`/`height`) plus `type.extra` is carried in `kept` and re-emitted by `galPartYaml` as YAML keys with JSON flow-form values (JSON being YAML), so none of it is dropped (noted); and the `behavior` text is parsed into the term table by `galeq.js` (below), whose unrecognized equations come back as kept equations rather than as a refusal. Rewriting the file whole on Save stays safe for the reason the refusal used to guarantee — nothing the dialog read is lost — YAML comments excepted, which no in-app write has ever kept (FR-066f). **Save** serializes through the very same `galPartYaml` the create path uses — which since FR-066i writes `olmc:` on every output-configured OLMC and `clock:` from the checkbox, never from "some OLMC is registered" — and posts it with `mode:"update"`; `api.js` gains `updateComponent(yaml, projectDir)` beside `createComponent`, and a 404/403/400 surfaces inline exactly as a create's 409 does, leaving the dialog open. On success `app.js` **replaces** the type in the client library (by `id`) and re-renders the tile (§6.11), then dispatches `RefreshTypes` **filtered to that `id`** (§6.10) — instances of the edited part adopt the new pins, directions, groups, and behavior; connections to a pin the edit renamed or removed are dropped and reported (FR-088); the whole refresh is one undo step. The YAML write is **not** in that step: undo restores the schematic, never the file, and the tray report says so implicitly by naming what it changed. Instances in other designs on disk are untouched until each is opened and refreshed on its own (FR-088) — the definition, not the `typeData` copy embedded in a save (FR-057), is authoritative.
 
@@ -4960,6 +5049,7 @@ supplies `onDesignRuleCheck: () => drcPanel.run()`, and passes `drc: drcPanel` i
 | `internal` | `string[]?` | optional buried registered-node names (FR-079c): registered state the behavior block uses that surfaces on no pin (e.g. the 74HC165's seven hidden shift stages). Server-validated as legal, duplicate-free names distinct from pin names; that each has a `.R` equation is checked client-side at Run (§6.13). Absent on parts with no buried state |
 | `properties` | `Property[]` | optional named numeric parameters (FR-020b): `{name, unit, default}`, e.g. the clock's `{name:"period", unit:"ns", default:100}` (FR-071a). Declared by built-ins in the client registry today; YAML types may declare them later. Serializable data only — per-instance values live in `overrides.props` (§7.2) |
 | `description` | string? | optional one-line function summary (FR-104), e.g. `"3-to-8 line decoder/demultiplexer"`; presentation-only |
+| `category` | string | palette category (FR-104a), e.g. `"logic gates"`. **Always present** in `/components` JSON: normalized by the server (trimmed, whitespace collapsed, lowercased) and defaulted to `"other"` when the YAML omits it (§6.3). Selects the palette section (FR-006c); presentation-only. Rides into an instance's copied `typeData` (FR-057), where nothing reads it. Absent on built-ins, which are not categorized |
 | `notes` | string? | optional free-form plain-text notes (FR-125a) — prose about the part, distinct from the one-line `description` above and shown by **neither** the palette tooltip (FR-005a) nor the properties panel (FR-105). Authored for a GAL part in the dialog's Notes tab (FR-066h); hand-written in YAML for any other part. Rides into an instance's copied `typeData` where nothing consults it |
 | `datasheet` | `Datasheet?` | optional provenance (FR-104): `{vendor, title, rev, url}`, all strings; the panel renders `url` as a link |
 | `mem` | `MemSpec?` | generated memory device only (FR-114c/FR-114f): `{kind:"ram"\|"rom", addressBits, dataWidth, locations, romFile?, ramFile?, ramLoad?}`. Serializable data the client's built-in memory behavior binds from at Run (FR-114d); round-trips through the `mem:` YAML block (§7.6) so a persisted device simulates on reload. `ramFile`/`ramLoad` carry RAM persistence (FR-114g). Absent on all other types |
@@ -5406,6 +5496,7 @@ fully and consistently numbered for KiCad/NDL/BOM export.
 | `gal` | no | `gal` | optional GAL device name selecting **strict** dialect (FR-066a): one of `GAL16V8`/`GAL20V8`/`GAL22V10`/`GAL20RA10`. Omit ⇒ **extended** dialect (default; FR-079a). Server validates the name only |
 | `partnumber` | iff `gal` | `partnumber` | GAL parts only (FR-066b): non-empty free-form **display name** (FR-005b), e.g. `"PC-DECODE-A"`; not a key and need not be unique (the library key is `id`). Absent on 74-series types |
 | `description` | no | `description` | optional one-line function summary (FR-104); presentation-only. For a GAL part it is authored in the New GAL part dialog (FR-066c) since the part has no datasheet of its own |
+| `category` | no | `category` | optional palette category string (FR-104a), e.g. `category: "shift registers"`. Normalized by the server (trim, collapse whitespace, lowercase); absent or empty ⇒ `"other"` (not an error); a list or mapping is malformed. Presentation-only. Stated in every shared-library and example file; see the vocabulary below |
 | `notes` | no | `notes` | optional free-form prose (FR-125a), typically a `|` block scalar. Parsed for **any** component (no GAL special case), but authored only by the GAL dialog's Notes tab (FR-066h). Distinct from `description`: see the documentation-keys note below |
 | `datasheet` | no | `datasheet` | optional mapping `{vendor, title, rev, url}` (FR-104) |
 | `pins[].desc` | no | `Pin.desc` | optional pin role text (FR-104) |
@@ -5416,6 +5507,16 @@ fully and consistently numbered for KiCad/NDL/BOM export.
 | `physical.package` | no | — | free-form package name (`"DIP-14"`, `"SOIC-16"`); uninterpreted by the server — exporters own the mapping (e.g. to a KiCad footprint id) |
 | `physical.power[]` | in block | — | `{name, number}`; `name` is the rail net label (`VCC`, `GND`) for exporters; names may repeat across entries (multi-ground packages) but must not collide with `pins[].name` |
 | `physical.nc` | no | — | list of no-connect pin numbers |
+
+**Category vocabulary (FR-104a, added 2026-12-11).** `category` is free-form and
+the palette shows whatever names it finds, so this list is a **convention**, not a
+validated enum; keeping to it keeps the palette from fragmenting into
+near-duplicate sections. Library files use: `"logic gates"`, `"buffers"` (buffers,
+line drivers, and transceivers), `"decoders"` (decoders and encoders),
+`"multiplexers"`, `"flip-flops"` (flip-flops and latches), `"counters"`,
+`"shift registers"`, `"arithmetic"` (adders, ALUs, comparators), `"memories"`
+(generated RAM/ROM), and `"programmable logic"` (GAL parts). A part that fits none
+may omit the key and land in `"other"`.
 
 Documentation keys (`description`, `datasheet`, `pins[].desc`, `notes`) are all
 optional and presentation-only: the server copies them onto the `ComponentType`
@@ -5609,6 +5710,9 @@ A JSON file at the project root:
 | Decision | Alternatives Considered | Choice | Rationale |
 |---|---|---|---|
 | No-connect mark: how it attaches (FR-071i) | (a) a built-in object like the pull-up, attached by lying on top of the pin; (b) an object that stores the pin it marks and moves with it; (c) a DRC-report-only flag with no schematic presence (the waiver, FR-124e, already being that) | **A `ncPins` string array on the marked `ComponentInstance`** — a field of the thing it marks, not an object | Attachment becomes **identity, not geometry**: it cannot detach, and move, rotate, copy/paste, delete, subunit siblings, and the refdes allocator all carry it correctly with no new code. (a) can silently drift off its pin — leaving a visible X while the DRC resumes reporting the pin — and would burn an A-series designator per mark, need a label exemption, and require an explicit skip in every rule, the netlist, flatten, the C generator, and both exporters. (b) avoids the drift but pays all the same instance-plumbing costs for it. (c) already exists and is a different thing: a waiver suppresses a *finding* in a session-local report, whereas the mark is a statement on the *drawing* that the reader of the schematic can see |
+| Palette categories: where the default and normalization live (FR-104a) | (a) client normalizes when building the palette; (b) both sides | **Server only (§6.3); `category` always populated in JSON** | One rule in one place. The client gets a ready-to-group string and cannot disagree with itself between startup, project switch, and live create — all three receive server-parsed types. The client keeps a one-token `?? "other"` fallback only as a guard, not as a second definition. |
+| Palette categories: where the open/closed state lives (FR-006d) | (a) `localStorage`, so it survives reload; (b) the design or project file; (c) the store | **A module-level `Set` in `app.js`, session-only** | It is a view preference, not design state, so (b) and (c) — which bring undo and dirty-tracking with them — are wrong. (a) is a cheap later addition if wanted; session-only was chosen to match the "all closed at startup" rule. |
+| Palette categories: built-ins (FR-006c) | Fold the lower region into categories too ("built-in" as one more section) | **Upper region only; the 50/50 split stays** | The request was about YAML component files; built-ins have no YAML and are few enough to need no grouping. Keeping the split leaves FR-006a's layout, and muscle memory for the built-ins, intact. |
 | No-connect mark: palette entry (FR-071i) | Add it to `BUILTINS` with a null footprint and no pins | **A separate `PIN_MARK_TOOL` export the palette appends** | Every consumer of `BUILTINS` assumes its entries are placeable types (placement, type resolution, refdes series, the generator's and exporters' type switches); a pins-less pseudo-type in that list means auditing all of them for a member that can never be an instance. The separate export costs one line in the palette and nothing anywhere else |
 | Canvas tech for the drawing surface | SVG/DOM (declarative, easy hit-testing); WebGL (fast, heavy) | **HTML5 Canvas 2D (immediate mode)** | Full control over high-frequency drag/rubber-band/pan/zoom; predictable perf on large designs (NFR-005); avoids DOM-node blowup that SVG suffers; WebGL is overkill for 2D lines/rects |
 | UI "chrome" stack | React+Vite; Preact/htm; Lit | **Vanilla ES modules, no build step** | Honors the no-build/plain-JS constraint; the chrome is modest; the complexity that grows (canvas engine) lives outside any framework anyway; a framework can be added later because chrome is decoupled (user-confirmed) |
@@ -5688,6 +5792,7 @@ web/
   index.html                SPA shell + <canvas> + module entry
   css/style.css             layout for toolbar/palette/canvas/dialogs/vector+report panels
   js/app.js                 bootstrap + palette rendering (§6.11/§6.12; there is no palette.js)
+  js/chrome/palettesort.js  pure palette ordering: partOrder, categoryOrder, paletteSections (FR-006/FR-006c)
   js/api.js                 REST client (§6.12)
   js/store.js               store + undo/redo + locks (§6.10)
   js/commands.js            Command constructors (§6.10)
@@ -5766,6 +5871,8 @@ the existing panel primitives). New tests: `js/engine/drc.test.js` and
 | FR-005, FR-005a, FR-005b, FR-006 | §6.2, §6.11 | `components.go`, `app.js` |
 | FR-006a | §6.11 | `app.js`, `style.css`, `builtins.js` |
 | FR-006b | §6.11 | `app.js`, `contextmenu.js`, `interaction.js` |
+| FR-006c, FR-006d, FR-006e | §6.11 | `app.js`, `chrome/palettesort.js`, `style.css` |
+| FR-104a | §6.3, §6.11, §6.14, §7.1, §7.6 | `yamlparse.go`, `types.go`, `dialogs.js` (`galPartYaml`, `memDeviceYaml`), `srv/components/*.yaml`, `examples/*/components/*.yaml` |
 | FR-007 | §6.2 | `components.go` |
 | FR-008, FR-009, FR-010 | §6.9, §6.11 | `interaction.js`, `app.js`, `store.js` |
 | FR-011 | §6.6 | `model/design.js` |
@@ -5948,6 +6055,20 @@ tests beside them per §9).
   (vendor/title/rev/url), and `pins[].desc` round-trip onto the `ComponentType`;
   a file with none of them parses fine with the documentation fields left
   zero/nil.
+- **Go `yamlparse` category (FR-104a):** `category: "Logic  Gates "` parses to
+  `"logic gates"`; a missing key, `category:` (null), and `category: "  "` all
+  parse to `"other"`; `category: 7400` parses to `"7400"`; `category: [a, b]`
+  rejects a 74-series file and, on a GAL file, loads with a `loadErrors` entry
+  and `"other"`; a GAL file's `category` does not appear in `extra`. A
+  library-wide test asserts every file under `srv/components/` states `category`.
+- **JS `palettesort` (FR-006/FR-006c):** `paletteSections` groups by category,
+  orders sections alphabetically with `"other"` last even when another name sorts
+  after it (e.g. `"shift registers"`), orders tiles within a section by
+  `partOrder`, and produces no section for an absent category; a type lacking
+  `category` falls into `"other"`.
+- **JS authored-part YAML (FR-104a):** `memDeviceYaml` emits
+  `category: "memories"`; `galPartYaml` emits the part's `category`, a new part
+  defaulting to `"programmable logic"`.
 - **Go `storage`:** atomic save does not corrupt an existing file when the write
   fails midway; `ListDir` returns dirs plus files filtered by the `exts`
   parameter (default `.json`; e.g. `bin,hex` for the ROM picker, FR-114e;
@@ -6398,6 +6519,17 @@ tests beside them per §9).
 - Hover a palette tile for a documented part (74138): tooltip reads
   `"74138: 3-to-8 line decoder/demultiplexer, inverting"` (FR-005a); a part with
   no description falls back to the plain full-name tooltip (FR-005).
+- Palette categories (FR-006c–FR-006e): at startup the upper region shows only
+  category bars, alphabetical with "other" last, every triangle ▸; NEW GAL / NEW
+  MEM follow the last bar. Clicking a triangle opens that section (▾), its tiles
+  appear below the bar and later bars move down; clicking again closes it (▸).
+  Clicking the category name, and the empty right end of a bar, toggles it
+  the same way. Open
+  two sections, switch project or Refresh Types: the same two are open after the
+  rebuild. Arm a tile, close its section, click the canvas: the part is placed.
+  Create a New MEM device: the "memories" section opens showing the new tile.
+  Edit a project-local GAL that declares a custom category and Save: it stays in
+  that section. Toggling works while a simulation runs and adds no undo entry.
 - Place via drag and via click-then-click; both return to select (FR-008–FR-010);
   refdes increments past gaps after deletions (FR-011).
 - Rotate; verify all labels stay upright and pins stay on grid (FR-012/020).
