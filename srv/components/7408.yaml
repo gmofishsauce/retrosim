@@ -9,6 +9,7 @@ numunits: 4
 renderas: and
 
 description: "Quad 2-input AND gate"
+category: "logic gates"
 datasheet:
   vendor: Nexperia
   title: "74HC08; 74HCT08 Quad 2-input AND gate"

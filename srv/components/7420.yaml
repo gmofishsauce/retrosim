@@ -9,6 +9,7 @@ numunits: 2
 renderas: nand
 
 description: "Dual 4-input NAND gate"
+category: "logic gates"
 datasheet:
   vendor: Nexperia
   title: "74HC20 Dual 4-input NAND gate"

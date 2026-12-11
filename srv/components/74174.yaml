@@ -8,6 +8,7 @@ outline: [6, 14]
 clock: CP # clocks the .R registered outputs in the behavior block (FR-062d)
 
 description: "Hex D flip-flop with common async reset, positive edge-trigger"
+category: "flip-flops"
 datasheet:
   vendor: Nexperia
   title: "74HC174; 74HCT174 Hex D-type flip-flop with reset; positive-edge trigger"

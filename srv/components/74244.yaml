@@ -7,6 +7,7 @@ type: "74244"
 outline: [8, 12]
 
 description: "Octal buffer/line driver, 3-state, non-inverting"
+category: "buffers"
 datasheet:
   vendor: Nexperia
   title: "74HC244; 74HCT244 Octal buffer/line driver; 3-state"

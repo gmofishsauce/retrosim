@@ -9,6 +9,7 @@ numunits: 6
 renderas: not
 
 description: "Hex inverting Schmitt trigger"
+category: "logic gates"
 datasheet:
   vendor: Nexperia
   title: "74HC14; 74HCT14 Hex inverting Schmitt trigger"

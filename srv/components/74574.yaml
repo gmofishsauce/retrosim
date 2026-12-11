@@ -8,6 +8,7 @@ outline: [8, 12]
 clock: CP # clocks the .R registered outputs in the behavior block (FR-062d)
 
 description: "Octal D flip-flop, positive edge-trigger, 3-state"
+category: "flip-flops"
 datasheet:
   vendor: Nexperia
   title: "74HC574; 74HCT574 Octal D-type flip-flop; positive edge-trigger; 3-state"

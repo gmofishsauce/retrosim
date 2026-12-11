@@ -1,6 +1,7 @@
 id: "type-RAM 8×16"
 type: "RAM 8×16"
 description: "8×16 RAM (generated)"
+category: "memories"
 mem: { kind: ram, addressBits: 3, dataWidth: 16, locations: 8, ramFile: "/Users/jeff/go/src/github.com/gmofishsauce/retrosim/examples/cpu/regram.bin", ramLoad: false }
 outline: [4, 18]
 pins:

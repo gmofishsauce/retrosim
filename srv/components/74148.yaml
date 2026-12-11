@@ -9,6 +9,7 @@ type: "74148"
 outline: [6, 12]
 
 description: "8-to-3 line priority encoder (active-low I/O)"
+category: "decoders"
 datasheet:
   vendor: Texas Instruments
   title: "SNx4HC148 8-Line to 3-Line Priority Encoders (SCLS109H)"

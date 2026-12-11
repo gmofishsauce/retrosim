@@ -10,6 +10,7 @@ package server
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 )
 
@@ -34,4 +35,30 @@ func TestLibraryFilesAllParse(t *testing.T) {
 		t.Fatal("no .yaml files parsed from the component library")
 	}
 	t.Logf("parsed %d library files", parsed)
+}
+
+// Every shipped component file states its palette category (FR-104a). The
+// parsed value can't show this — a file may say "other" explicitly — so the
+// check is for the key itself, at the top level of the file.
+func TestLibraryFilesDeclareCategory(t *testing.T) {
+	key := regexp.MustCompile(`(?m)^category:`)
+	for _, dir := range []string{
+		filepath.Join("..", "components"),
+		filepath.Join("..", "..", "examples", "cpu", "components"),
+	} {
+		files, _ := filepath.Glob(filepath.Join(dir, "*.yaml"))
+		if len(files) == 0 {
+			t.Errorf("no .yaml files under %s", dir)
+		}
+		for _, f := range files {
+			data, err := os.ReadFile(f)
+			if err != nil {
+				t.Errorf("%s: %v", f, err)
+				continue
+			}
+			if !key.Match(data) {
+				t.Errorf("%s declares no category", f)
+			}
+		}
+	}
 }

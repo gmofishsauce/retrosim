@@ -1,5 +1,6 @@
 id: "type-INS-DCD"
 type: "22V10"
+category: "programmable logic"
 gal: GAL22V10
 partnumber: "INS-DCD"
 clock: "CLK"

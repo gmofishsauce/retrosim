@@ -3,6 +3,7 @@ type: "22V10"
 gal: GAL22V10
 partnumber: "22VDCD2"
 description: "more CPU decoding"
+category: "programmable logic"
 clock: "CLK"
 outline: [8, 14]
 pins:

@@ -15,6 +15,7 @@ outline: [8, 13]
 internal: [SR0, SR1, SR2, SR3, SR4, SR5, SR6]
 
 description: "8-bit serial-in, serial/parallel-out shift register with output latches, 3-state"
+category: "shift registers"
 datasheet:
   vendor: Nexperia
   title: "74HC595; 74HCT595 8-bit serial-in, serial or parallel-out shift register with output latches; 3-state"

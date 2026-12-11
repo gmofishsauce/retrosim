@@ -9,6 +9,7 @@ numunits: 3
 renderas: nand
 
 description: "Triple 3-input NAND gate"
+category: "logic gates"
 datasheet:
   vendor: Nexperia
   title: "74HC10; 74HCT10 Triple 3-input NAND gate"

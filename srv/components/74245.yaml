@@ -7,6 +7,7 @@ type: "74245"
 outline: [8, 12]
 
 description: "Octal bus transceiver, 3-state"
+category: "buffers"
 datasheet:
   vendor: Nexperia
   title: "74HC245; 74HCT245 Octal bus transceiver; 3-state"

@@ -8,6 +8,7 @@ outline: [6, 12]
 clock: CP # clocks the .R registered outputs in the behavior block (FR-062d)
 
 description: "8-bit serial-in, parallel-out shift register, async reset"
+category: "shift registers"
 datasheet:
   vendor: Nexperia
   title: "74HC164; 74HCT164 8-bit serial-in, parallel-out shift register"

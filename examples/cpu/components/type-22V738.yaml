@@ -3,6 +3,7 @@ type: "22V10"
 gal: GAL22V10
 partnumber: "22V738"
 description: "Bus enable decoder"
+category: "programmable logic"
 outline: [8, 14]
 pins:
   - { name: "NC1", side: left, pos: 1, dir: in, number: 1 }

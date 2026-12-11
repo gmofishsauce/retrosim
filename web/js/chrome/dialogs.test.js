@@ -546,3 +546,23 @@ test("memDeviceType omits ramFile fields for a RAM with no save file (FR-114g)",
   assert.ok(!("ramLoad" in type.mem));
   assert.ok(!memDeviceYaml(type).includes("ramFile"));
 });
+
+// --- palette category of authored parts (FR-104a) ---
+
+test("memDeviceYaml writes category: memories (FR-104a)", () => {
+  const type = memDeviceType({ name: "M", kind: "ram", addressBits: 2, dataWidth: 4, locations: 4 });
+  assert.match(memDeviceYaml(type), /^category: "memories"$/m);
+});
+
+test("galPartYaml defaults a new part to programmable logic (FR-104a)", () => {
+  assert.match(galPartYaml(part([])), /^category: "programmable logic"$/m);
+});
+
+test("an edited GAL part keeps the category it declares (FR-104a)", () => {
+  const fields = fullPart();
+  const back = galPartFromType({ ...typeFor(fields), category: "decoders" });
+  assert.equal(back.category, "decoders");
+  assert.match(galPartYaml(back), /^category: "decoders"$/m);
+  // A loaded part with no category (older server copy) still gets the default.
+  assert.equal(galPartFromType(typeFor(fields)).category, "programmable logic");
+});

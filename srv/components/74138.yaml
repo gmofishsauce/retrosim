@@ -7,6 +7,7 @@ type: "74138"
 outline: [6, 12]
 
 description: "3-to-8 line decoder/demultiplexer, inverting"
+category: "decoders"
 datasheet:
   vendor: Nexperia
   title: "74HC138; 74HCT138 3-to-8 line decoder/demultiplexer; inverting"

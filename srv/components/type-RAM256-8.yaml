@@ -1,6 +1,7 @@
 id: "type-RAM256×8"
 type: "RAM256×8"
 description: "256×8 RAM (generated)"
+category: "memories"
 mem: { kind: ram, addressBits: 8, dataWidth: 8, locations: 256 }
 outline: [4, 13]
 pins:

@@ -10,6 +10,7 @@ outline: [8, 12]
 # HIGH the outputs follow the data inputs; the LE HIGH->LOW transition latches.
 
 description: "Octal D-type transparent latch, active-high latch enable, 3-state"
+category: "flip-flops"
 datasheet:
   vendor: Nexperia
   title: "74HC573; 74HCT573 Octal D-type transparent latch; 3-state"

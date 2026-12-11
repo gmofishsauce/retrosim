@@ -11,6 +11,7 @@ clock: CP # clocks the .R registered outputs in the behavior block (FR-062d)
 internal: [SR0, SR1, SR2, SR3, SR4, SR5, SR6]
 
 description: "8-bit parallel-in/serial-out shift register"
+category: "shift registers"
 datasheet:
   vendor: Nexperia
   title: "74HC165; 74HCT165 8-bit parallel-in/serial out shift register"

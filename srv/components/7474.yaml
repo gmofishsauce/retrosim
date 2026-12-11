@@ -7,6 +7,7 @@ type: "7474"
 outline: [6, 13]
 
 description: "dual D-type flip-flop with set and reset, positive edge-triggered"
+category: "flip-flops"
 datasheet:
   vendor: Nexperia
   title: "74HC74; 74HCT74 Dual D-type flip-flop with set and reset; positive edge-trigger"

@@ -8,6 +8,7 @@ type: "74540"
 outline: [8, 14]
 
 description: "Octal inverting buffer/line driver, 3-state, dual active-low enables"
+category: "buffers"
 
 datasheet:
   vendor: Nexperia

@@ -47,6 +47,11 @@ type ComponentType struct {
 	// component, authored only by the client's GAL dialog (FR-066h).
 	Notes string `json:"notes,omitempty"`
 
+	// Category is the palette category (FR-104a), normalized by the parser and
+	// defaulted to "other", so it is always present in /components JSON and
+	// the client groups by it as-is (FR-006c). Presentation-only.
+	Category string `json:"category"`
+
 	// Mem marks a generated memory device (FR-114c/FR-114f). Carried through
 	// verbatim from the YAML so the client's built-in memory behavior (FR-114d)
 	// binds from this serializable data on reload. Absent on all other types.

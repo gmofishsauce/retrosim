@@ -15,7 +15,7 @@ KiCad-like.
 
 1. [Building and running](#1-building-and-running)
 2. [The workspace](#2-the-workspace)
-3. [Placing components](#3-placing-components) — including [Creating](#creating-a-custom-gal-part-22v10) and [editing](#editing-a-custom-gal-part) a custom GAL part — with [The logic table](#the-logic-table) and [Parts with errors](#parts-with-errors) — and [Creating a memory device](#creating-a-memory-device-ramrom)
+3. [Placing components](#3-placing-components) — including [Palette categories](#palette-categories), [Creating](#creating-a-custom-gal-part-22v10) and [editing](#editing-a-custom-gal-part) a custom GAL part — with [The logic table](#the-logic-table) and [Parts with errors](#parts-with-errors) — and [Creating a memory device](#creating-a-memory-device-ramrom)
 4. [Navigating the canvas](#4-navigating-the-canvas)
 5. [The selection model](#5-the-selection-model)
 6. [Wiring](#6-wiring)
@@ -121,7 +121,8 @@ The window has four regions plus a status bar:
   asterisk marks unsaved changes.
 - **Palette** (left): split into two scrolling regions. The **upper** region
   holds the loaded parts — 74-series parts plus any custom GAL parts you author
-  (see [Creating a custom GAL part](#creating-a-custom-gal-part-22v10)), including
+  (see [Creating a custom GAL part](#creating-a-custom-gal-part-22v10)) — grouped
+  by **category** (see [Palette categories](#palette-categories)), followed by
   the **NEW GAL** and **NEW MEM** action tiles that open the authoring dialogs;
   the **lower** region holds the
   built-in objects (see [Built-in components](#11-built-in-components)).
@@ -223,6 +224,32 @@ clear, logic, and preset modes. In a cascade, only the **most significant** slic
 field and assert it freely, so wire the top slice's `Ovfl` to your flag register and
 leave the others unconnected.
 
+### Palette categories
+
+The upper palette region is divided into **categories** — *arithmetic*,
+*buffers*, *counters*, *decoders*, *flip-flops*, *logic gates*, *memories*,
+*multiplexers*, *programmable logic*, *shift registers* — each headed by a
+shaded bar with its name. Categories are listed alphabetically, except that
+**other** (parts that name no category) always comes last. Every category starts
+**closed**, showing just its bar with a ▸ triangle at the left.
+
+**Click anywhere on a bar** to open that category: the triangle turns to ▾, the
+category's tiles appear below the bar, and everything beneath moves down to make
+room. Click the bar again to close it. Opening and closing categories is not an
+edit — it is not undone by Undo, and it works while a simulation is running. The
+editor remembers which categories you opened until you reload the page, including
+across a project switch or Refresh Types. If you close the category of a tile you
+have armed, the tile stays armed and the next canvas click places it as usual.
+
+A part's category comes from the `category:` line in its YAML file (e.g.
+`category: "counters"`). Capitalization and extra spaces don't matter —
+`"Logic Gates"` and `"logic gates"` are the same category. A file with no
+`category:` line is fine; the part goes under **other**. Parts you create in-app
+are categorized for you: memory devices go under *memories* and GAL parts under
+*programmable logic*, and their category opens so you can see the new tile.
+Editing a GAL part in the dialog keeps whatever category its YAML file names; to
+move a part to another category, edit its `category:` line by hand.
+
 ### Creating a custom GAL part (22V10)
 
 Unlike the fixed-function 74-series parts, a GAL22V10 is **programmable** — its
@@ -303,7 +330,8 @@ run — see [Parts with errors](#parts-with-errors).
 
 **Create** saves the part into the **current project's** `components/` folder (as a
 YAML file named after the part number) and adds its tile to the upper palette
-**immediately** — no restart. From there it places, wires, and simulates like any
+**immediately** — no restart — under the *programmable logic* category, which
+opens to show it. From there it places, wires, and simulates like any
 other part. The part belongs to this project: it shows in the palette while this
 project is current, and is not visible in other projects. (Cancel discards it.) To
 change it later, see [Editing a custom GAL part](#editing-a-custom-gal-part).
@@ -525,7 +553,8 @@ The generated chip carries its address pins (group **ADDR**) and the control pin
 at once.
 
 **Create** saves the device into the **current project's** `components/` folder as a
-YAML file named after its name and adds its tile **immediately** — no restart. Like a
+YAML file named after its name and adds its tile **immediately** — no restart —
+under the *memories* category, which opens to show it. Like a
 custom GAL part it belongs to that project and **persists**: reopen the project and
 the device is still in its palette, ready to place and simulate. Creation is one-way
 for now — the app never overwrites an existing part, so a name that already exists

@@ -1,6 +1,7 @@
 id: "type-RAM 65536×16"
 type: "RAM 65536×16"
 description: "65536×16 RAM (generated)"
+category: "memories"
 mem: { kind: ram, addressBits: 16, dataWidth: 16, locations: 65536 }
 outline: [4, 21]
 pins:

@@ -10,6 +10,7 @@ type: "74139"
 outline: [6, 12]
 
 description: "Dual 2-to-4 line decoder/demultiplexer, inverting"
+category: "decoders"
 datasheet:
   vendor: Nexperia
   title: "74HC139; 74HCT139 Dual 2-to-4 line decoder/demultiplexer"

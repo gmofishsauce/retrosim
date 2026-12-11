@@ -9,6 +9,7 @@ numunits: 4
 renderas: nand
 
 description: "Quad 2-input NAND gate"
+category: "logic gates"
 datasheet:
   vendor: Nexperia
   title: "74HC00; 74HCT00 Quad 2-input NAND gate"

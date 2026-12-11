@@ -648,6 +648,10 @@ function pinYaml({ name, side, pos, unit, dir, olmc, number, desc }) {
   return `  - { ${f.join(", ")} }`;
 }
 
+// Palette categories written by in-app authoring (FR-104a).
+export const GAL_CATEGORY = "programmable logic";
+export const MEM_CATEGORY = "memories";
+
 // galPartYaml serializes the authored part to component YAML (§7.6). Quoted
 // scalars use JSON.stringify (valid YAML 1.2 double-quoted form); the behavior is
 // emitted as a literal block scalar with each line indented two spaces.
@@ -657,7 +661,11 @@ function pinYaml({ name, side, pos, unit, dir, olmc, number, desc }) {
 // not an equation exists for it. `kept` is what galPartFromType loaded but the
 // dialog does not model — {pins, keys, outline} — written back unchanged so an
 // in-app save never drops it (FR-066j).
-export function galPartYaml({ partnumber, description, notes, inputs, olmcs, groups, behavior, id, clock = false, kept = null }) {
+//
+// `category` is the palette category (FR-104a): a new part defaults to
+// GAL_CATEGORY; an edit passes the category the part already declares. There is
+// no dialog field for it.
+export function galPartYaml({ partnumber, description, notes, inputs, olmcs, groups, behavior, id, clock = false, kept = null, category = GAL_CATEGORY }) {
   // Emit an explicit, immutable id (FR-066e) so the created part keys stably even
   // if its part-number display name is later edited; matches the library files
   // and the server's derive-when-absent rule (deriveComponentID). An edit passes
@@ -670,6 +678,7 @@ export function galPartYaml({ partnumber, description, notes, inputs, olmcs, gro
     `partnumber: ${JSON.stringify(partnumber)}`,
   ];
   if (description) lines.push(`description: ${JSON.stringify(description)}`);
+  lines.push(`category: ${JSON.stringify(category)}`);
   if (clock) lines.push(`clock: ${JSON.stringify(inputs[0].name)}`); // pin-1 clock
   const outline = kept?.outline ?? GAL22V10.outline;
   lines.push(`outline: [${outline[0]}, ${outline[1]}]`, `pins:`);
@@ -885,6 +894,9 @@ export function galPartFromType(type) {
     partnumber: type.partnumber ?? "",
     description: type.description ?? "",
     notes: type.notes ?? "", // FR-125a: free-form prose, round-tripped verbatim
+    // FR-104a: carried explicitly — category is a known key, so it does not ride
+    // the `extra` round-trip, and dropping it here would reset the part to "other".
+    category: type.category || GAL_CATEGORY,
     inputs,
     olmcs,
     clock,
@@ -920,6 +932,7 @@ export function memDeviceYaml(type) {
   // the YAML display-name field (§7.6), here the device's free-form name.
   const lines = [`id: ${JSON.stringify(type.id)}`, `type: ${JSON.stringify(type.name)}`];
   if (type.description) lines.push(`description: ${JSON.stringify(type.description)}`);
+  lines.push(`category: ${JSON.stringify(MEM_CATEGORY)}`); // FR-104a
   lines.push(`mem: { ${memFields.join(", ")} }`);
   lines.push(`outline: [${type.width}, ${type.height}]`, `pins:`);
   for (const p of type.pins) {
@@ -1675,7 +1688,14 @@ export function newGalPartDialog({ submit, part = null }) {
         pnInput.focus();
         return showError("A part number is required.");
       }
-      const yaml = galPartYaml({ ...g, groups, behavior: behaviorText(), id: part?.id, kept });
+      const yaml = galPartYaml({
+        ...g,
+        groups,
+        behavior: behaviorText(),
+        id: part?.id,
+        kept,
+        category: part?.category ?? GAL_CATEGORY, // FR-104a: preserved on edit
+      });
       createBtn.disabled = true;
       try {
         const comp = await submit(yaml);

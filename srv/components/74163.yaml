@@ -10,6 +10,7 @@ outline: [6, 12]
 clock: CLK # clocks the .R registered outputs in the behavior block (FR-062d)
 
 description: "Synchronous 4-bit binary counter, synchronous clear"
+category: "counters"
 datasheet:
   vendor: Texas Instruments
   title: "SN74F163A Synchronous 4-Bit Binary Counter (SDFS088A)"

@@ -75,6 +75,11 @@ type yamlComponent struct {
 	Notes       string         `yaml:"notes"` // free-form prose (FR-125a); distinct from Description
 	Datasheet   *yamlDatasheet `yaml:"datasheet"`
 
+	// Palette category (FR-104a), optional. A scalar of any kind decodes as its
+	// text; a list or mapping is a yaml.TypeError — rejected for a non-GAL file,
+	// a load error for a GAL part — through the existing decode path.
+	Category string `yaml:"category"`
+
 	// Generated memory device (FR-114f), optional.
 	Mem *yamlMem `yaml:"mem"`
 
@@ -151,6 +156,21 @@ var knownTopKeys = map[string]bool{
 	"outline": true, "pins": true, "groups": true, "delays": true, "behavior": true,
 	"clock": true, "internal": true, "gal": true, "partnumber": true,
 	"description": true, "notes": true, "datasheet": true, "mem": true, "physical": true,
+	"category": true,
+}
+
+// defaultCategory is the palette category of a type that declares none (FR-104a).
+const defaultCategory = "other"
+
+// normalizeCategory applies FR-104a's normalization: trim, collapse internal
+// whitespace runs to one space, lowercase; empty becomes defaultCategory. This
+// is the one definition of the rule — the client groups by the result as-is.
+func normalizeCategory(s string) string {
+	c := strings.ToLower(strings.Join(strings.Fields(s), " "))
+	if c == "" {
+		return defaultCategory
+	}
+	return c
 }
 
 // ParseComponentBytes parses already-read component YAML with the same validation
@@ -498,6 +518,7 @@ groupLoop:
 		PartNumber:  doc.PartNumber,
 		Description: doc.Description,
 		Notes:       doc.Notes,
+		Category:    normalizeCategory(doc.Category),
 		Datasheet:   datasheet,
 		Mem:         mem,
 		Physical:    physical,

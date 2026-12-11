@@ -10,6 +10,7 @@ type: "74153"
 outline: [6, 12]
 
 description: "Dual 4-input multiplexer with common select"
+category: "multiplexers"
 datasheet:
   vendor: Nexperia
   title: "74HC153; 74HCT153 Dual 4-input multiplexer"

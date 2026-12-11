@@ -7,6 +7,7 @@ numunits: 6
 renderas: not
 
 description: "Hex inverter"
+category: "logic gates"
 datasheet:
   vendor: Nexperia
   title: "74HC04; 74HCT04 Hex inverter"

@@ -47,6 +47,7 @@ behavior: |
 	two := 2
 	want := ComponentType{
 		ID:         "type-74138",
+		Category:   "other", // FR-104a default: the fixture declares none
 		Name:       "74138",
 		RenderType: "unit",
 		Width:      6,
@@ -89,6 +90,7 @@ pins:
 
 	want := ComponentType{
 		ID:         "type-7400",
+		Category:   "other", // FR-104a default: the fixture declares none
 		Name:       "7400",
 		RenderType: "subunit",
 		NumUnits:   2,
@@ -736,5 +738,56 @@ physical:
 	}
 	if len(ct.Physical.Power) != 2 || ct.Physical.Power[0].Name != "GND" || ct.Physical.Power[1].Name != "GND" {
 		t.Fatalf("Power = %+v, want two GND entries", ct.Physical.Power)
+	}
+}
+
+// Palette category (FR-104a): normalized by the server and defaulted to "other",
+// so every type carries one; a non-scalar is malformed.
+func TestParseComponentCategory(t *testing.T) {
+	const pins = "pins:\n  - { name: A0, side: left, pos: 1, dir: in }\n"
+	cases := []struct{ name, key, want string }{
+		{"normalized", "category: \"  Logic \t Gates \"\n", "logic gates"},
+		{"absent", "", "other"},
+		{"null", "category:\n", "other"},
+		{"blank", "category: \"   \"\n", "other"},
+		{"explicit other", "category: Other\n", "other"},
+		{"numeric scalar", "category: 7400\n", "7400"},
+	}
+	for _, c := range cases {
+		got, err := ParseComponentBytes([]byte("type: T\n"+c.key+pins), "t.yaml")
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if got.Category != c.want {
+			t.Errorf("%s: Category = %q, want %q", c.name, got.Category, c.want)
+		}
+	}
+
+	// A list is malformed: a 74-series file is rejected...
+	if _, err := ParseComponentBytes([]byte("type: T\ncategory: [a, b]\n"+pins), "t.yaml"); err == nil {
+		t.Error("list category on a non-GAL file: expected rejection")
+	}
+	// ...a GAL part loads with a definition error and the default category.
+	gal := "id: type-X\ntype: \"22V10\"\ngal: GAL22V10\npartnumber: X\ncategory: [a, b]\n" + pins
+	got, err := ParseComponentBytes([]byte(gal), "t.yaml")
+	if err != nil {
+		t.Fatalf("list category on a GAL part must load leniently: %v", err)
+	}
+	if got.Category != "other" || len(got.LoadErrors) == 0 {
+		t.Errorf("GAL list category: Category = %q, LoadErrors = %v", got.Category, got.LoadErrors)
+	}
+
+	// category is a known key, so a GAL part does not carry it in Extra.
+	gal = "id: type-X\ntype: \"22V10\"\ngal: GAL22V10\npartnumber: X\ncategory: \"programmable logic\"\n" + pins
+	got, err = ParseComponentBytes([]byte(gal), "t.yaml")
+	if err != nil {
+		t.Fatalf("GAL with category: %v", err)
+	}
+	if got.Category != "programmable logic" {
+		t.Errorf("GAL Category = %q", got.Category)
+	}
+	if _, ok := got.Extra["category"]; ok {
+		t.Error("category leaked into Extra")
 	}
 }

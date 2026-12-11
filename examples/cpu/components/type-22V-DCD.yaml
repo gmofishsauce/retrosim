@@ -3,6 +3,7 @@ type: "22V10"
 gal: GAL22V10
 partnumber: "22V-DCD"
 description: "decoder for PC/PRAM"
+category: "programmable logic"
 outline: [8, 14]
 pins:
   - { name: "CLK", side: left, pos: 1, dir: in, number: 1 }

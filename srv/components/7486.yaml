@@ -4,6 +4,7 @@
 # https://assets.nexperia.com/documents/data-sheet/74HC_HCT86.pdf
 id: "type-7486"
 type: "7486"
+category: "logic gates"
 rendertype: subunit
 numunits: 4
 renderas: xor

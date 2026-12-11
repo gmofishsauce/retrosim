@@ -17,6 +17,7 @@ type: "74V581"
 outline: [6, 17]
 
 description: "4-bit ALU / function generator (74F381 function set) with ripple carry-out and signed-overflow flag"
+category: "arithmetic"
 datasheet:
   vendor: Fairchild Semiconductor
   title: "74V581 4-Bit Arithmetic Logic Unit"

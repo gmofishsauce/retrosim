@@ -9,6 +9,7 @@ numunits: 1
 renderas: nand
 
 description: "8-input NAND gate"
+category: "logic gates"
 datasheet:
   vendor: Nexperia
   title: "74HC30; 74HCT30 8-input NAND gate"

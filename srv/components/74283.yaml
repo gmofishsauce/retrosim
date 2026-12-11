@@ -8,6 +8,7 @@ type: "74283"
 outline: [6, 15]
 
 description: "4-bit binary full adder with fast carry"
+category: "arithmetic"
 datasheet:
   vendor: Texas Instruments
   title: "CD74HC283 High-Speed CMOS Logic 4-Bit Binary Full Adder with Fast Carry"

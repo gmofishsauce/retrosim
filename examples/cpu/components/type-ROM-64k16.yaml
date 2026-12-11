@@ -1,6 +1,7 @@
 id: "type-ROM 64k16"
 type: "ROM 64k16"
 description: "65536×16 ROM (generated)"
+category: "memories"
 mem: { kind: rom, addressBits: 16, dataWidth: 16, locations: 65536, romFile: "/Users/jeff/go/src/github.com/gmofishsauce/retrosim/examples/cpu/cpurom.bin" }
 outline: [4, 20]
 pins:

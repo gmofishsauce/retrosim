@@ -1,6 +1,7 @@
 id: "type-R8X8"
 type: "R8X8"
 description: "8×8 ROM (generated)"
+category: "memories"
 mem: { kind: rom, addressBits: 3, dataWidth: 8, locations: 8, romFile: "/Users/jeff/Documents/retrosim/rom381ctl.hex" }
 outline: [4, 10]
 pins:

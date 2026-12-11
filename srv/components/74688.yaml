@@ -9,6 +9,7 @@ type: "74688"
 outline: [8, 19]
 
 description: "8-bit equality comparator"
+category: "arithmetic"
 datasheet:
   vendor: Nexperia
   title: "74HC688; 8-bit magnitude comparator"

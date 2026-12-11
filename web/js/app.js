@@ -23,6 +23,7 @@ import { generateNDL } from "./engine/ndl.js";
 import { BUILTINS, PIN_MARK_TOOL, memDeviceType } from "./builtins.js";
 import { createDesign, typeIdentity } from "./model/design.js";
 import { createStore } from "./store.js";
+import { isGal, categoryOf, categoryOrder, partOrder, paletteSections } from "./chrome/palettesort.js";
 import { initCanvas } from "./engine/canvas.js";
 import { initInteraction } from "./engine/interaction.js";
 import { initToolbar } from "./chrome/toolbar.js";
@@ -48,14 +49,6 @@ function defaultDesignName(now = new Date()) {
   return `unnamed schematic ${date} ${time}`;
 }
 
-// isGal marks a GAL part (FR-066b): its display name is its part number (FR-005b).
-const isGal = (type) => Boolean(type.partnumber);
-
-// isMem marks a generator-defined memory device (FR-114c): a free-form display
-// name like a GAL part (so it sorts into the trailing upper-region group), tagged
-// by its `mem` spec block.
-const isMem = (type) => Boolean(type.mem);
-
 // displayName is a part's full, free-form external name shown on its tile and in
 // its tooltip (FR-005/FR-005b): the part number for a GAL part, else the type
 // name. It is divorced from the library id (typeIdentity).
@@ -70,20 +63,6 @@ const partTileText = (type) => displayName(type);
 function partTileTip(type) {
   const head = displayName(type);
   return type.description ? `${head} — ${type.description}` : head;
-}
-
-// partOrder packs the upper region: 74-series ascending by their numeric part
-// number, then GAL parts (FR-005b), each group then ordered by library id. The
-// numeric key drops the "74" family prefix so the sort matches FR-006.
-function partOrder(a, b) {
-  // 74-series sort by their numeric part number; GAL parts and memory devices
-  // (free-form names) fall after them (Infinity), then by library id.
-  const sortNum = (t) => (isGal(t) || isMem(t) ? Infinity : Number(t.name.slice(2)));
-  const an = sortNum(a);
-  const bn = sortNum(b);
-  if (an !== bn) return an - bn;
-  const ai = typeIdentity(a), bi = typeIdentity(b);
-  return ai < bi ? -1 : ai > bi ? 1 : 0;
 }
 
 // ADD_ICON: the lower-palette entry that opens the Add sub-component flow (§6.14).
@@ -120,10 +99,17 @@ function makeTile(type, content, title, tiles) {
   return tile;
 }
 
-// renderPalette fills the two palette regions (FR-006a): loaded parts up top
-// (74-series and authored GAL parts, FR-005b), built-in objects below, then wires
-// the armed-tile highlight across both. Returns { addPart, replacePart, setParts }
-// so an authored GAL part can be inserted or re-rendered live without a reload
+// openCategories holds the names of the open category sections (FR-006d). It
+// lives outside renderPalette so a rebuild (project switch, Refresh Types) keeps
+// what the user opened; it is session-only — never saved — and starts empty, so
+// every section is closed at startup.
+const openCategories = new Set();
+
+// renderPalette fills the two palette regions (FR-006a): loaded parts up top,
+// grouped into collapsible category sections (FR-006c/FR-006d) followed by the
+// NEW GAL / NEW MEM action tiles, and built-in objects below; then it wires the
+// armed-tile highlight across both. Returns { addPart, replacePart, setParts } so
+// an authored part can be inserted or re-rendered live without a reload
 // (FR-007a/FR-066f). `onTileMenu(type, x, y)` receives a part tile's right-click
 // (FR-006b); it decides whether there is anything to offer.
 function renderPalette({ partsEl, builtinsEl, components, builtins, store, onTileMenu }) {
@@ -149,28 +135,148 @@ function renderPalette({ partsEl, builtinsEl, components, builtins, store, onTil
     return tile;
   };
 
-  // Upper-region parts kept sorted (FR-005b) so a live insert lands in order.
-  const parts = [...components].sort(partOrder);
-  for (const type of parts) partsEl.appendChild(makePartTile(type));
-  // Action tile that opens the New GAL part dialog (FR-066c); not placeable, so
-  // it is not draggable and not registered in `tiles`. Kept last so addPart's
-  // index math (which addresses part tiles by position) stays valid.
+  // Action tiles (FR-066c, FR-114) belong to no category: they sit in their own
+  // grid after the last section, always visible (FR-006c). Not placeable, so not
+  // draggable and not registered in `tiles`.
+  const actionsEl = document.createElement("div");
+  actionsEl.className = "palette-actions";
   const newGalTile = document.createElement("div");
   newGalTile.className = "palette-tile galdlg-newtile";
   newGalTile.textContent = "NEW GAL";
   newGalTile.dataset.type = "newgal";
   newGalTile.title = "New GAL part (GAL22V10)";
-  partsEl.appendChild(newGalTile);
-
-  // Action tile that opens the New memory device dialog (FR-114); like the GAL
-  // tile it is not placeable, so it is not draggable or registered in `tiles`,
-  // and stays after the part tiles so addPart's index math holds.
   const newMemTile = document.createElement("div");
   newMemTile.className = "palette-tile galdlg-newtile";
   newMemTile.textContent = "NEW MEM";
   newMemTile.dataset.type = "mem";
   newMemTile.title = "New memory device (RAM/ROM)";
-  partsEl.appendChild(newMemTile);
+  actionsEl.append(newGalTile, newMemTile);
+  partsEl.appendChild(actionsEl);
+
+  // sections: category name → { el, gridEl, bar, types } — the live state of each
+  // section on screen, kept in DOM order by categoryOrder (FR-006c).
+  const sections = new Map();
+
+  // setOpen shows or hides a section's tiles and flips its triangle (FR-006d).
+  function setOpen(sec, category, open) {
+    if (open) openCategories.add(category);
+    else openCategories.delete(category);
+    sec.gridEl.hidden = !open;
+    sec.tri.textContent = open ? "▾" : "▸";
+    sec.bar.setAttribute("aria-expanded", String(open));
+  }
+
+  // sectionFor returns the category's section, creating it in sorted position —
+  // before the first section that sorts after it, else before the action tiles.
+  function sectionFor(category) {
+    let sec = sections.get(category);
+    if (sec) return sec;
+    const el = document.createElement("div");
+    el.className = "palette-category";
+    // The whole bar is the click target (FR-006d); the triangle is only the hint.
+    // A <button> gives keyboard focus and Enter/Space for free. Toggling is a view
+    // change: no store dispatch, so no undo entry and no simulation lock.
+    const bar = document.createElement("button");
+    bar.type = "button";
+    bar.className = "palette-catbar";
+    const tri = document.createElement("span");
+    tri.className = "palette-disclosure";
+    tri.setAttribute("aria-hidden", "true");
+    const name = document.createElement("span");
+    name.className = "palette-catname";
+    name.textContent = category;
+    bar.title = category;
+    bar.append(tri, name);
+    const gridEl = document.createElement("div");
+    gridEl.className = "palette-grid";
+    el.append(bar, gridEl);
+    sec = { el, gridEl, bar, tri, types: [] };
+    bar.addEventListener("click", () => setOpen(sec, category, gridEl.hidden));
+    setOpen(sec, category, openCategories.has(category));
+
+    const after = [...sections.keys()].sort(categoryOrder).find((c) => categoryOrder(category, c) < 0);
+    partsEl.insertBefore(el, after ? sections.get(after).el : actionsEl);
+    sections.set(category, sec);
+    return sec;
+  }
+
+  // dropTile removes a part's tile and, if that empties its section, the section
+  // too (FR-006c: no empty sections).
+  function dropTile(type) {
+    const id = typeIdentity(type);
+    const category = categoryOf(type);
+    const sec = sections.get(category);
+    tiles[id]?.remove();
+    delete tiles[id];
+    if (!sec) return;
+    sec.types = sec.types.filter((t) => typeIdentity(t) !== id);
+    if (sec.types.length === 0) {
+      sec.el.remove();
+      sections.delete(category);
+    }
+  }
+
+  // addPart inserts a part's tile into its category's section in partOrder
+  // (FR-006), creating the section if needed. `reveal` opens the section so a
+  // newly authored part is in view (FR-006e). The armed-state subscription below
+  // covers the tile since it shares the `tiles` map.
+  function addPart(type, { reveal = false } = {}) {
+    const category = categoryOf(type);
+    const sec = sectionFor(category);
+    const tile = makePartTile(type);
+    let at = sec.types.findIndex((p) => partOrder(type, p) < 0);
+    if (at < 0) at = sec.types.length;
+    sec.types.splice(at, 0, type);
+    sec.gridEl.insertBefore(tile, sec.gridEl.children[at] ?? null);
+    if (reveal) setOpen(sec, category, true);
+  }
+
+  // findPart locates a loaded part by id across the sections.
+  function findPart(id) {
+    for (const sec of sections.values()) {
+      const t = sec.types.find((p) => typeIdentity(p) === id);
+      if (t) return t;
+    }
+    return null;
+  }
+
+  // replacePart re-renders one existing tile in place after its definition was
+  // edited (FR-066f). The sort key is the immutable id (partOrder), so an edited
+  // part never moves within its section — only its label and tooltip can change.
+  // A changed category (only via a hand edit picked up by a rescan; the dialog
+  // cannot change it, FR-104a) moves the tile to its new section.
+  function replacePart(type) {
+    const id = typeIdentity(type);
+    const old = findPart(id);
+    if (!old) return addPart(type);
+    if (categoryOf(old) !== categoryOf(type)) {
+      dropTile(old);
+      return addPart(type);
+    }
+    const sec = sections.get(categoryOf(type));
+    sec.types[sec.types.indexOf(old)] = type;
+    const tile = tiles[id];
+    if (!tile) return;
+    tile.textContent = partTileText(type);
+    tile.title = partTileTip(type);
+  }
+
+  // setParts replaces the upper-region part tiles wholesale (FR-121i, §6.19): a
+  // project switch discards the outgoing project's local parts and lays in the new
+  // merged set. Sections reopen per openCategories (FR-006d); the action tiles and
+  // the built-ins are untouched.
+  function setParts(components) {
+    for (const sec of sections.values()) {
+      for (const t of sec.types) delete tiles[typeIdentity(t)];
+      sec.el.remove();
+    }
+    sections.clear();
+    for (const { types } of paletteSections(components)) {
+      for (const type of types) addPart(type);
+    }
+  }
+
+  setParts(components);
 
   // Built-ins: icon + descriptive tooltip per object (FR-067).
   for (const type of builtins) {
@@ -199,41 +305,6 @@ function renderPalette({ partsEl, builtinsEl, components, builtins, store, onTil
     }
   });
 
-  // addPart inserts a newly created part tile in sorted position (FR-007a); the
-  // armed-state subscription above covers it since it shares the `tiles` map.
-  function addPart(type) {
-    const tile = makePartTile(type);
-    let at = parts.findIndex((p) => partOrder(type, p) < 0);
-    if (at < 0) at = parts.length;
-    parts.splice(at, 0, type);
-    partsEl.insertBefore(tile, partsEl.children[at] ?? null);
-  }
-  // replacePart re-renders one existing tile in place after its definition was
-  // edited (FR-066f). The sort key is the immutable id (partOrder), so an edited
-  // part never moves — only its label and tooltip can change, when the part
-  // number or description was edited.
-  function replacePart(type) {
-    const id = typeIdentity(type);
-    const at = parts.findIndex((p) => typeIdentity(p) === id);
-    if (at < 0) return addPart(type);
-    parts[at] = type;
-    const tile = tiles[id];
-    if (!tile) return;
-    tile.textContent = partTileText(type);
-    tile.title = partTileTip(type);
-  }
-  // setParts replaces the upper-region part tiles wholesale (FR-121i, §6.19): a
-  // project switch discards the outgoing project's local parts and lays in the new
-  // merged set. The NEW GAL / NEW MEM action tiles and the built-ins are untouched.
-  function setParts(components) {
-    for (const p of parts) {
-      const id = typeIdentity(p);
-      tiles[id]?.remove();
-      delete tiles[id];
-    }
-    parts.length = 0;
-    for (const type of [...components].sort(partOrder)) addPart(type);
-  }
   return { addPart, replacePart, setParts };
 }
 
@@ -323,7 +394,7 @@ async function main() {
     // New GAL part dialog, §6.11).
     const addCreatedPart = (type) => {
       library.push(type);
-      paletteApi.addPart(type);
+      paletteApi.addPart(type, { reveal: true }); // FR-006e: open its section
     };
     // reloadLibrary refetches the merged shared ∪ project library for projectDir
     // and rebuilds the placement library + palette in place (FR-121i, §6.19): a

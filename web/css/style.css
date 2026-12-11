@@ -147,10 +147,57 @@ body {
   min-height: 0;
   overflow-y: auto;
   padding: 6px;
+}
+
+/* The 3-column tile grid (FR-006): the built-in region is one grid; the parts
+   region holds one per category section plus the action-tile grid (FR-006c). */
+#palette-builtins,
+.palette-grid,
+.palette-actions {
   display: grid;
   grid-template-columns: repeat(3, 48px);
   align-content: start;
   gap: 2px;
+}
+
+/* Category sections stack in block flow, so opening one pushes everything
+   below it down with no layout code (FR-006d). */
+.palette-grid { margin: 2px 0 6px; }
+.palette-grid[hidden] { display: none; }
+.palette-actions { margin-top: 6px; }
+
+/* Category bar (FR-006c/FR-006d): full width, the heading font, a tint and
+   hairline distinct from the tiles. The whole bar toggles; the triangle is the
+   state hint. */
+.palette-catbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin: 0 0 2px;
+  padding: 2px 4px;
+  border: none;
+  border-top: 1px solid #c4c4c4;
+  border-bottom: 1px solid #c4c4c4;
+  background: #e2e6ec;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+.palette-catbar:hover { background: #d4dbe6; }
+.palette-disclosure {
+  flex: 0 0 auto;
+  width: 0.9em;
+  font-size: 0.7rem;
+}
+.palette-catname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .palette-tile {
