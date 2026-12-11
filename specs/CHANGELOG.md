@@ -19,6 +19,11 @@ Touches: FR-0xx, FR-0yy; design §6.x, §8
 
 ---
 
+## 2026-12-11 — Fix: placing a part with no project open threw an exception
+What: `placeAt` (interaction.js) selected the last component after dispatching the place command without checking that the command landed. A refused placement (no project, FR-121c; running simulation, FR-087) left nothing to select and threw a TypeError; a failed one (FR-024a) would have selected an older component. It now returns when the component list did not grow. Code-only bug fix: no requirement or design text changes.
+Why: found while verifying palette categories in the browser.
+Touches: FR-121c, FR-087, FR-024a (conformance only; no spec edits)
+
 ## 2026-12-11 — Palette categories (FR-006c–FR-006e, FR-104a)
 What: component YAML gains an optional `category` key (normalized; absent ⇒ "other", not an error), and the upper palette region is divided into collapsible category sections — a bar per category with a left-edge triangle, alphabetical with "other" last, the whole bar toggles its section with the triangle as the state hint, all closed at startup, open state session-only; live-created parts open their section. Every library and example YAML is to declare a category; NEW MEM writes "memories", NEW GAL "programmable logic", Edit GAL preserves the value. Specs only so far; code pending discussion.
 Why: requested by the user, to group the growing palette by function.

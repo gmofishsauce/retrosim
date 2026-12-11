@@ -834,9 +834,15 @@ export function initInteraction({ canvas, palette, store, renderer, library, fil
       type = { ...placeType, ...portNFields(width) };
     }
     const placeCmd = placeComponent(type, g.x, g.y, 0);
+    const before = store.design.components.length;
     store.dispatch(placeCmd);
-    const placed = store.design.components[store.design.components.length - 1];
     setTool("select");
+    // dispatch reports nothing back: a refused command (no project, FR-121c;
+    // running simulation, FR-087) or a failed one (FR-024a) places nothing, and
+    // the store has already said why. Only a grown list means a placement landed —
+    // otherwise the last component is missing or an older one, not this one.
+    if (store.design.components.length === before) return;
+    const placed = store.design.components[store.design.components.length - 1];
     select({ kind: "component", refdes: placed.refdes });
     reportRamRenames(placeCmd.ramRenames);
     // A freshly placed note opens straight into text-entry (FR-071f).
